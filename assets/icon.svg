@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <g fill="#0f6b63" color="#0f6b63"><rect x="4" y="4" width="92" height="92" rx="22"/></g>
+  <g fill="#ffffff" color="#ffffff"><ellipse cx="50" cy="50" rx="31" ry="31" fill="none" stroke="currentColor" stroke-width="6"/></g>
+  <g fill="#ffffff" color="#ffffff"><ellipse cx="50" cy="50" rx="13" ry="31" fill="none" stroke="currentColor" stroke-width="5"/></g>
+  <g fill="#ffffff" color="#ffffff"><line x1="20" y1="50" x2="80" y2="50" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></g>
+  <g fill="#ffffff" color="#ffffff"><line x1="26" y1="33" x2="74" y2="33" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></g>
+  <g fill="#ffffff" color="#ffffff"><line x1="26" y1="67" x2="74" y2="67" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></g>
+</svg>

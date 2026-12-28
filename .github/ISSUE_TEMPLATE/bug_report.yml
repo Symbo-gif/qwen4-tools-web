@@ -1,0 +1,30 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happened
+      description: What you did, what you saw, what you expected.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Steps and output
+      description: The command you ran and the console output. Remove keys, tokens and private paths first.
+      render: text
+  - type: input
+    attributes:
+      label: Hardware
+      placeholder: RTX 4060 8 GB, 32 GB RAM
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: llama.cpp build, model and quantisation
+      placeholder: b13728, Qwen4-35B-A3B IQ4_XS
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Windows and PowerShell versions

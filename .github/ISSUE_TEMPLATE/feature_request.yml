@@ -1,0 +1,17 @@
+name: Feature request
+description: Suggest an improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    attributes:
+      label: The problem
+      description: What are you trying to do that is hard or impossible today?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Proposed change
+  - type: textarea
+    attributes:
+      label: Effect on safety
+      description: Does it let the model read, write, run or reach anything new?

@@ -1,0 +1,18 @@
+# the parts you add yourself
+llama.cpp/
+models/
+*.gguf
+
+# created while running: may contain chats, logs or copies of your files
+logs/
+webui/
+chat-profile/
+workspace/
+tools/brave-search-key.txt
+
+# keys
+*.key
+*.pem
+.env
+
+__pycache__/

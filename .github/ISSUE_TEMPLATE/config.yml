@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or idea
+    url: https://github.com/Symbo-gif/qwen4-tools-web/discussions
+    about: Ask and discuss here.
+  - name: Security vulnerability
+    url: https://github.com/Symbo-gif/qwen4-tools-web/security/advisories/new
+    about: Report privately.
