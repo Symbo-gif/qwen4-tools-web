@@ -1,7 +1,8 @@
 #Requires -Version 7.0
+
 <#
 .SYNOPSIS
-  Opens the local Qwen4 chat page in its own browser window that cannot reach the internet.
+  Opens the local Qwen4 chat page in its own browser window whose pages cannot reach the internet.
     .\chat-qwen4.ps1            (start the server first: .\start-qwen4.ps1)
   Run it in PowerShell 7 (pwsh).
 
@@ -14,7 +15,7 @@
   This script opens the page in a separate Chrome (or Edge) window with its own profile in
   chat-profile\ next to this script, where every web request that is not for 127.0.0.1 goes to 127.0.0.1:9
   (nothing listens there), other host names are not looked up, and WebRTC may only use that
-  dead proxy. The chat keeps working; what tries to leave the PC fails.
+  dead proxy. The chat keeps working; what a page tries to send off the PC fails.
   Your chats are stored in that profile folder, not in your normal browser.
 
   Checked with Chrome 159 on 2026-12-27. Browser switches change between versions; the WebRTC
@@ -22,10 +23,14 @@
   already open keeps the settings it was started with.
 #>
 param(
+    # port of the local server
     [ValidateRange(1024, 65535)] [int]$Port = 9931,
-    [ValidateSet('auto', 'chrome', 'edge')] [string]$Browser = 'auto',   # auto = Chrome if installed, else Edge
-    [string]$ProfileDir,                                               # default: chat-profile\ next to this script
-    [switch]$PrintArgs               # only print the browser arguments
+    # auto = Chrome if installed, else Edge
+    [ValidateSet('auto', 'chrome', 'edge')] [string]$Browser = 'auto',
+    # browser profile folder (default: chat-profile\ next to this script)
+    [string]$ProfileDir,
+    # only print the browser arguments
+    [switch]$PrintArgs
 )
 $ErrorActionPreference = 'Stop'
 if (-not $ProfileDir) { $ProfileDir = "$PSScriptRoot\chat-profile" }
@@ -73,4 +78,4 @@ $ok = $false
 foreach ($try in 1..20) { Start-Sleep -Milliseconds 250; $now = @(Get-ProfileBrowsers); if ($now) { $ok = -not ($now | Where-Object { Test-Unlocked $_ }); break } }
 if (-not $now) { Write-Warning "Could not find the browser process to confirm its settings. If no window opened, check that $exe starts normally." }
 elseif (-not $ok) { throw "The browser started WITHOUT the offline settings. Close that window and do not use it; report the -ProfileDir value you used." }
-else { Write-Host "Opened the chat window for port $Port in a browser that cannot reach the internet ($([IO.Path]::GetFileNameWithoutExtension($exe)), profile $ProfileDir)." }
+else { Write-Host "Opened the chat window for port $Port in a browser window whose pages cannot reach the internet ($([IO.Path]::GetFileNameWithoutExtension($exe)), profile $ProfileDir)." }

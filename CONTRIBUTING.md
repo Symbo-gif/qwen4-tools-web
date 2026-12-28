@@ -10,7 +10,7 @@ Thanks for helping. Bug reports, fixes, documentation and reports from other har
 
 ## Working on the code
 
-You need Windows, [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/installing-powershell-on-windows) and Python 3.12+.
+You need Windows, [PowerShell 7.3](https://learn.microsoft.com/powershell/scripting/install/installing-powershell-on-windows) or newer and Python 3.12+.
 The tests need no model and no GPU:
 
 ```powershell
@@ -18,7 +18,8 @@ The tests need no model and no GPU:
 python -I -B tests\test_web_mcp.py
 ```
 
-`-DryRun` on a launcher runs every check and prints the command line without starting anything.
+`.\start-qwen4-tools.ps1 -DryRun` (or `.\start-qwen4.ps1 -DryRun`) runs the launcher checks (not the port check)
+and prints the command line without starting anything.
 
 ## Pull requests
 

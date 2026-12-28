@@ -5,9 +5,10 @@ $QwenRoot = Split-Path -Parent $PSScriptRoot
 function Resolve-QwenServer([string]$Path) {
     if (-not $Path) { $Path = $env:QWEN4_LLAMA_SERVER }
     if (-not $Path) {
-        # newest build under llama.cpp\ (by folder name), then whatever is on PATH
+        # newest build under llama.cpp\ (highest b<number> in the folder name), then whatever is on PATH
         $found = Get-ChildItem -LiteralPath (Join-Path $QwenRoot 'llama.cpp') -Directory -ErrorAction SilentlyContinue |
-            ForEach-Object { Join-Path $_.FullName 'llama-server.exe' } | Where-Object { Test-Path -LiteralPath $_ } | Sort-Object | Select-Object -Last 1
+            ForEach-Object { Join-Path $_.FullName 'llama-server.exe' } | Where-Object { Test-Path -LiteralPath $_ } |
+            Sort-Object { if ((Split-Path (Split-Path $_) -Leaf) -match '(?<![a-z])b(\d+)') { [long]$Matches[1] } else { 0 } }, { $_ } | Select-Object -Last 1
         $Path = if ($found) { $found } else { (Get-Command llama-server.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source }
     }
     if (-not $Path -or -not (Test-Path -LiteralPath $Path -PathType Leaf)) {
@@ -39,15 +40,29 @@ function Resolve-QwenProjector([string]$Model) {
 }
 
 function Resolve-QwenPython {
-    $path = $env:QWEN4_PYTHON
-    if (-not $path) {
-        # skip the Microsoft Store placeholder that only opens the Store
-        $path = (Get-Command python.exe -CommandType Application -ErrorAction SilentlyContinue | Where-Object Source -notlike '*\WindowsApps\*' | Select-Object -First 1).Source
+    # QWEN4_PYTHON, else the first python.exe on PATH that answers as 3.12 or newer. The Microsoft Store
+    # placeholder fails that test, so Store and install-manager Pythons next to it can be used.
+    $candidates = @(if ($env:QWEN4_PYTHON) { $env:QWEN4_PYTHON }
+        else { Get-Command python.exe -CommandType Application -All -ErrorAction SilentlyContinue | ForEach-Object Source })
+    $auto = $env:PYTHON_MANAGER_AUTOMATIC_INSTALL
+    try {
+        $env:PYTHON_MANAGER_AUTOMATIC_INSTALL = 'false'      # a check must never download Python
+        foreach ($c in $candidates) {
+            if (-not (Test-Path -LiteralPath $c -PathType Leaf)) { continue }
+            $full = (Get-Item -LiteralPath $c).FullName
+            try { & $full -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)' *> $null } catch { continue }
+            if ($LASTEXITCODE -eq 0) { return $full }
+        }
     }
-    if (-not $path -or -not (Test-Path -LiteralPath $path -PathType Leaf)) { throw 'Python 3.12 or newer was not found. Install it, or set QWEN4_PYTHON to python.exe.' }
-    & $path -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)'
-    if ($LASTEXITCODE -ne 0) { throw "Python 3.12 or newer is needed; $path is older." }
-    $path
+    finally { $env:PYTHON_MANAGER_AUTOMATIC_INSTALL = $auto }
+    if ($env:QWEN4_PYTHON) { throw "QWEN4_PYTHON is not a working Python 3.12 or newer: $env:QWEN4_PYTHON" }
+    throw 'Python 3.12 or newer was not found. Install it, or set QWEN4_PYTHON to the full path of python.exe.'
+}
+
+function Get-QwenPortHolder([int]$Port) {
+    # The processes listening on this local TCP port; nothing when it is free. Needs no administrator rights.
+    $ids = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | ForEach-Object OwningProcess | Sort-Object -Unique)
+    if ($ids) { Get-Process -Id $ids -ErrorAction SilentlyContinue }
 }
 
 function Get-QwenFreeVramMiB {

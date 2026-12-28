@@ -56,8 +56,13 @@ function Test-OfflineValue([string]$Kind, [string]$Value) {
 }
 
 function Get-OfflineFileHash([string]$Folder) {
-    # One hash over the three files that decide whether the chat page copy is the protected one.
+    # One hash over the name and content of every file in the chat page copy, so a changed, added or
+    # removed file is noticed. $null when the folder is missing or is not a chat page.
+    foreach ($n in 'index.html', 'service-worker.js', 'sw.js') { if (-not (Test-Path -LiteralPath (Join-Path $Folder $n) -PathType Leaf)) { return $null } }
+    $root = (Get-Item -LiteralPath $Folder).FullName.TrimEnd('\')
     $sha = [Security.Cryptography.SHA256]::Create()
-    $all = foreach ($n in 'index.html', 'service-worker.js', 'sw.js') { $p = Join-Path $Folder $n; if (-not (Test-Path -LiteralPath $p)) { return $null }; [IO.File]::ReadAllBytes($p) }
-    ([BitConverter]::ToString($sha.ComputeHash([byte[]]$all)) -replace '-', '').ToLower()
+    $list = [string[]]@(foreach ($f in Get-ChildItem -LiteralPath $root -Recurse -File -Force) {
+            "$($f.FullName.Substring($root.Length + 1))|$([BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($f.FullName))))" })
+    [Array]::Sort($list, [StringComparer]::Ordinal)
+    ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($list -join "`n"))) -replace '-', '').ToLower()
 }

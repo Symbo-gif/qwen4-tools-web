@@ -1,9 +1,10 @@
 #Requires -Version 7.3
+
 <#
 .SYNOPSIS
   Start a Qwen4-35B-A3B model on llama.cpp, offline, with a GPU+CPU split sized for an 8 GB NVIDIA
   card and 32 GB of RAM. Serves OpenAI-style /v1/chat/completions and Anthropic-style /v1/messages
-  on http://127.0.0.1:9931. Run it in PowerShell 7 (pwsh).
+  on http://127.0.0.1:9931. Run it in PowerShell 7.3 or newer (pwsh).
 
 .DESCRIPTION
   Placement: attention / router layers on the GPU, MoE experts in system RAM (-cmoe), plus a GPU
@@ -26,17 +27,28 @@
   .\start-qwen4.ps1 -Extra '--reasoning-effort','low'
 #>
 param(
-    [string]$Quant,                                          # part of the model file name, when you keep several
+    # part of the model file name, when you keep several (ignored with -ModelPath or QWEN4_MODEL)
+    [string]$Quant,
+    # context size in tokens
     [ValidateRange(4096, 1048576)] [int]$Ctx = 65536,
-    [ValidateRange(-1, 8192)] [int]$MoeCacheMiB = -1,     # -1 = size from free VRAM, 0 = no GPU expert cache
-    [ValidateRange(1, 64)] [int]$Threads = 8,     # physical cores; more is slower
+    # GPU expert cache in MiB: -1 = size from free VRAM, 0 = no GPU expert cache
+    [ValidateRange(-1, 8192)] [int]$MoeCacheMiB = -1,
+    # CPU threads: physical cores; more is slower
+    [ValidateRange(1, 64)] [int]$Threads = 8,
+    # port the server listens on
     [ValidateRange(1024, 65535)] [int]$Port = 9931,
+    # also load the image projector, so that pictures can be sent
     [switch]$Vision,
-    [string[]]$Extra = @(),          # extra tuning flags (allowlist in tools\offline-common.ps1), passed through
-    [switch]$BuiltInUi,              # serve llama.cpp's original, unprotected chat page (only to rebuild the protected copy)
-    [string]$ModelPath,                                     # default: QWEN4_MODEL, else the model under models\
-    [string]$LlamaServer,                                   # default: QWEN4_LLAMA_SERVER, else llama.cpp\<build>\llama-server.exe
-    [switch]$DryRun                  # run every check and print the command line, but do not start the server
+    # extra tuning flags (allowlist in tools\offline-common.ps1), passed through
+    [string[]]$Extra = @(),
+    # serve llama.cpp's original, unprotected chat page (only to rebuild the protected copy)
+    [switch]$BuiltInUi,
+    # model file (default: QWEN4_MODEL, else the model under models\)
+    [string]$ModelPath,
+    # llama-server.exe (default: QWEN4_LLAMA_SERVER, else llama.cpp\<build>\llama-server.exe, else PATH)
+    [string]$LlamaServer,
+    # check files and settings and print the command line; no server start, and the port is not checked
+    [switch]$DryRun
 )
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandArgumentPassing = 'Standard'     # each argument reaches llama-server exactly as one argument
@@ -123,6 +135,10 @@ $a += $extraClean
 $shown = @($a); for ($i = 0; $i -lt $shown.Count - 1; $i++) { if ($shown[$i] -ceq '--api-key') { $shown[$i + 1] = '***' } }
 Write-Host "llama-server $($shown -join ' ')" -ForegroundColor DarkGray
 if ($DryRun) { Write-Host "Dry run: launcher checks passed, server not started."; return }
+
+# llama.cpp can listen on a port that is already taken, and then either program may get the requests.
+$holders = @(Get-QwenPortHolder $Port)
+if ($holders) { throw "Port $Port is already in use by $(($holders | ForEach-Object { "$($_.ProcessName) (pid $($_.Id))" }) -join ', '). Close that program, or choose another port with -Port." }
 
 Write-Host "Offline-only. API: http://127.0.0.1:$Port/v1  (model name: qwen4-local)   Chat window: .\chat-qwen4.ps1   Ctrl+C to stop" -ForegroundColor Green
 if ($Vision) { Write-Host "Vision: attach pictures or send them as base64. http(s) picture links are not fetched in this setup." -ForegroundColor Yellow }

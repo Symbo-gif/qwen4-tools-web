@@ -1,4 +1,5 @@
 #Requires -Version 7.3
+
 <#
 .SYNOPSIS
   Puts a shortcut for this project on your desktop. Run it again after moving the folder.

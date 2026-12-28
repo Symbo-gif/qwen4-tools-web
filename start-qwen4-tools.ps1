@@ -1,11 +1,12 @@
 #Requires -Version 7.3
+
 <#
 .SYNOPSIS
   Start the model WITH coding tools and web access. This is the opposite of start-qwen4.ps1:
   the model can run commands, read and change files, and read the web.
     .\start-qwen4-tools.ps1                              # serves http://127.0.0.1:9932
     .\start-qwen4-tools.ps1 -Workspace D:\code\myproject
-  Run it in PowerShell 7 (pwsh). Read the risks in README.md first.
+  Run it in PowerShell 7.3 or newer (pwsh). Read the risks in README.md first.
 
 .DESCRIPTION
   Same model and GPU+CPU placement as the offline launcher, plus:
@@ -13,7 +14,7 @@
                            edit_file, grep_search, file_glob_search, get_info. They run as you, on
                            this PC, starting in -Workspace, and are NOT confined to that folder.
     --mcp-servers-config   starts tools\web-mcp.py: web_search and web_fetch (public sites only).
-                           Leave out with -NoWeb.
+                           Leave out with -NoWeb (shell commands can still reach the network).
   Still true: listens on 127.0.0.1 only, refuses API calls from other websites, no model
   downloads, and the chat page is the protected copy (a reply cannot make the page load pictures
   or scripts from the internet). Web access happens in the server, through the tools.
@@ -22,18 +23,31 @@
   9931. Only one of the two can run at a time (the model needs most of the memory).
 #>
 param(
-    [string]$Quant,                                          # part of the model file name, when you keep several
+    # part of the model file name, when you keep several (ignored with -ModelPath or QWEN4_MODEL)
+    [string]$Quant,
+    # context size in tokens
     [ValidateRange(4096, 1048576)] [int]$Ctx = 65536,
+    # GPU expert cache in MiB: -1 = size from free VRAM, 0 = no GPU expert cache
     [ValidateRange(-1, 8192)] [int]$MoeCacheMiB = -1,
+    # CPU threads: physical cores; more is slower
     [ValidateRange(1, 64)] [int]$Threads = 8,
+    # port the server listens on (9931 is refused: it belongs to the offline setup)
     [ValidateRange(1024, 65535)] [int]$Port = 9932,
-    [string]$Workspace,                        # folder the tools start in (default: workspace\, created if missing)
+    # folder the tools start in (default: workspace\, created if missing)
+    [string]$Workspace,
+    # also load the image projector, so that pictures can be sent
     [switch]$Vision,
-    [switch]$NoWeb,                           # coding tools only, no web_search / web_fetch
-    [switch]$KeepSecrets,                     # let the tools see environment variables that look like keys or tokens
-    [string[]]$Extra = @(),                   # extra tuning flags, same allowlist as the offline launcher
-    [string]$ModelPath,                                     # default: QWEN4_MODEL, else the model under models\
-    [string]$LlamaServer,                                   # default: QWEN4_LLAMA_SERVER, else llama.cpp\<build>\llama-server.exe
+    # coding tools only, no web_search / web_fetch
+    [switch]$NoWeb,
+    # let the tools see environment variables that look like keys or tokens
+    [switch]$KeepSecrets,
+    # extra tuning flags, same allowlist as the offline launcher
+    [string[]]$Extra = @(),
+    # model file (default: QWEN4_MODEL, else the model under models\)
+    [string]$ModelPath,
+    # llama-server.exe (default: QWEN4_LLAMA_SERVER, else llama.cpp\<build>\llama-server.exe, else PATH)
+    [string]$LlamaServer,
+    # run the launcher checks and print the command line; no server start, and the port is not checked
     [switch]$DryRun
 )
 $ErrorActionPreference = 'Stop'
@@ -125,12 +139,17 @@ $shown = @($a); for ($i = 0; $i -lt $shown.Count - 1; $i++) { if ($shown[$i] -ce
 Write-Host "llama-server $($shown -join ' ')" -ForegroundColor DarkGray
 # Variables that look like keys, tokens or passwords are not passed on: every command the model runs
 # could read them. (Not a wall: a command can still read your saved variables from the registry.)
-$secretName = '^(CLAUDE|ANTHROPIC)|TOKEN|SECRET|PASSW|PASSPHRASE|CREDENTIAL|APIKEY|AUTHKEY|COOKIE|WEBHOOK|(^|_)DSN$|CONN(ECTION)?_?STR|(^|_)AUTH($|_)|(^|_)KEY($|_)|_(PAT|PASS|PWD)$'
+$secretName = '^(CLAUDE|ANTHROPIC)|TOKEN|SECRET|PASSW|PASSPHRASE|CREDENTIAL|APIKEY|AUTHKEY|COOKIE|WEBHOOK|(^|_)DSN$|CONN(ECTION)?_?STR|(^|_)AUTH($|_)|(^|_)KEYS?($|_)|_(PAT|PASS|PWD)$|ACCOUNTKEY|SSHPASS'
 $secretValue = '://[^/\s:@]+:[^/\s@]+@'       # an address with a user name and password in it, e.g. DATABASE_URL
 $secretNames = @(if (-not $KeepSecrets) { Get-ChildItem Env: | Where-Object { $_.Name -ne 'SSH_AUTH_SOCK' -and ($_.Name -match $secretName -or $_.Value -match $secretValue) } | ForEach-Object Name })
 Write-Host "Tools start in: $Workspace$(if (-not (Test-Path -LiteralPath $Workspace)) { '  (will be created)' })" -ForegroundColor Yellow
-if ($secretNames) { Write-Host "Hidden from the tools ($($secretNames.Count) variables that look like secrets; -KeepSecrets passes them on): $($secretNames -join ', ')" -ForegroundColor DarkGray }
+# Names that llama.cpp reads are removed with or without -KeepSecrets (below), so they are not listed here.
+$listed = @($secretNames | Where-Object { $_ -notmatch $OfflineEnvScrub -or $_ -match 'PROXY|SSL_CERT|CURL_CA' })
+if ($listed) { Write-Host "Hidden from the tools ($($listed.Count) variables that look like secrets; -KeepSecrets passes them on): $($listed -join ', ')" -ForegroundColor DarkGray }
 if ($DryRun) { Write-Host "Dry run: launcher checks passed, server not started."; return }
+# llama.cpp can listen on a port that is already taken, and then either program may get the requests.
+$holders = @(Get-QwenPortHolder $Port)
+if ($holders) { throw "Port $Port is already in use by $(($holders | ForEach-Object { "$($_.ProcessName) (pid $($_.Id))" }) -join ', '). Close that program, or choose another port with -Port." }
 
 $null = New-Item -ItemType Directory -Force -Path $Workspace
 if (-not $NoWeb) {

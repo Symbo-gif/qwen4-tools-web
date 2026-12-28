@@ -1,4 +1,5 @@
 #Requires -Version 7.0
+
 <#
 .SYNOPSIS
   Makes the protected copy of llama-server's built-in chat page ("Llama Chat") in webui\<build>.
@@ -22,9 +23,12 @@
     then stop the server and start it normally.
 #>
 param(
+    # port of the server that is running with -BuiltInUi
     [ValidateRange(1024, 65535)] [int]$Port = 9931,
-    [string]$OutRoot,                  # default: webui\ in this repository
-    [switch]$PreviewScripts          # keep scripts running in "Preview code" (only safe in the chat-qwen4.ps1 window)
+    # where to put the copy (default: webui\ in this repository)
+    [string]$OutRoot,
+    # keep scripts running in "Preview code" (only safe in the chat-qwen4.ps1 window)
+    [switch]$PreviewScripts
 )
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\paths.ps1"
@@ -126,4 +130,4 @@ if (Test-Path -LiteralPath $out) { Remove-Item -Recurse -Force -LiteralPath $out
 Rename-Item -LiteralPath $tmp -NewName (Split-Path $out -Leaf)
 [IO.File]::WriteAllText("$out.sha256", (Get-OfflineFileHash $out), $utf8)
 "Copied $got files to $out ($([math]::Round((Get-ChildItem $out -Recurse -File | Measure-Object Length -Sum).Sum / 1MB, 1)) MB). Preview code: $previewNote."
-"Now stop the server, start it normally with start-qwen4.ps1, then run tools\offline-check.ps1."
+"Now stop the server and start it normally."

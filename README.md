@@ -38,11 +38,12 @@ The file and shell tools are llama.cpp's built-in ones (marked experimental ther
 
 - Windows 10 or 11 with [PowerShell 7.3+](https://learn.microsoft.com/powershell/scripting/install/installing-powershell-on-windows)
 - NVIDIA GPU with 8 GB of VRAM and 32 GB of RAM (tested: RTX 4060 8 GB)
-- About 40 GB of free disk space on an SSD
-- [llama.cpp](https://github.com/ggml-org/llama.cpp/releases), Windows x64 CUDA build (tested: **b13728**; the launcher uses `--moe-cache-mib`, a build without that flag will not work)
+- About 45 GB of free disk space on an SSD for the IQ4_XS model (50 GB for Q4_K_P)
+- [llama.cpp](https://github.com/ggml-org/llama.cpp/releases/tag/b13728), Windows x64 CUDA build (tested: **b13728**; the launcher uses `--moe-cache-mib`, a build without that flag will not work)
 - A Qwen4-35B-A3B GGUF (tested: [this build](https://huggingface.co/HauhauCS/Qwen4-35B-A3B-Uncensored-HauhauCS-Aggressive), IQ4_XS and Q4_K_P)
 - Python 3.12+ (for the web tools)
 - Chrome (preferred) or Edge for the chat window
+- [Git](https://git-scm.com/download/win), or download the repository as a ZIP from its **Code** button on GitHub
 
 ## Setup
 
@@ -51,11 +52,16 @@ git clone https://github.com/Symbo-gif/qwen4-tools-web
 cd qwen4-tools-web
 ```
 
-1. **llama.cpp:** from the [releases page](https://github.com/ggml-org/llama.cpp/releases) download the Windows x64 CUDA zip and its CUDA
-   runtime zip, and unpack both into `llama.cpp\b13728\` (name the folder after the build).
-2. **Model:** put the `.gguf` file anywhere under `models\`.
+1. **llama.cpp:** from [release b13728](https://github.com/ggml-org/llama.cpp/releases/tag/b13728) download
+   `llama-b13728-bin-win-cuda-12.4-x64.zip` and `cudart-llama-bin-win-cuda-12.4-x64.zip` (the tested pair),
+   and unpack both into `llama.cpp\b13728\` (name the folder after the build).
+2. **Model:** put the `.gguf` file anywhere under `models\`. To use `-Vision`, also download
+   `mmproj-Qwen4-35B-A3B-Uncensored-HauhauCS-Aggressive-f16.gguf` (about 0.9 GB) from the
+   [model page](https://huggingface.co/HauhauCS/Qwen4-35B-A3B-Uncensored-HauhauCS-Aggressive) and put it in the same folder as the model.
 
 Keep them elsewhere instead by setting `QWEN4_LLAMA_SERVER` and `QWEN4_MODEL` to their full paths.
+The folder that holds `llama-server.exe` (also one found on PATH) must still be named after the build,
+for example `b13728`, or the chat page stays off.
 If you downloaded this repository as a ZIP, run `Get-ChildItem -Recurse *.ps1 | Unblock-File` once.
 
 3. **Check**, then optionally add the desktop shortcut:
@@ -70,6 +76,7 @@ If you downloaded this repository as a ZIP, run `Get-ChildItem -Recurse *.ps1 | 
 
 4. **Build the protected chat page** (once per llama.cpp build). Start `.\start-qwen4.ps1 -BuiltInUi`,
    run `.\tools\build-offline-webui.ps1` in a second window, then stop the first server with Ctrl+C.
+   If you built the page with an earlier version of these scripts, build it once more.
 
 ## Use
 
@@ -78,11 +85,13 @@ If you downloaded this repository as a ZIP, run `Get-ChildItem -Recurse *.ps1 | 
 | Start and open the chat | the **Qwen4 Tools + Web** shortcut, or `.\qwen4-shortcut.ps1` |
 | Start the server only | `.\start-qwen4-tools.ps1` |
 | Work in another folder | `.\start-qwen4-tools.ps1 -Workspace D:\code\myproject` |
-| Coding tools without web | `.\start-qwen4-tools.ps1 -NoWeb` |
+| Without the web tools (shell commands can still reach the network) | `.\start-qwen4-tools.ps1 -NoWeb` |
 | The same model with no tools and no internet | `.\qwen4-shortcut.ps1 -Mode Offline` |
 
-The chat page asks before every tool use. "Always allow" is offered per tool; think twice before using
-it for `exec_shell_command` or `web_fetch`.
+The chat page has three permission modes. In **Auto** (the default) it asks before a tool runs, unless you
+chose "Always allow" for it. One click can also always allow a whole group: all the built-in tools, or both web
+tools. **Always ask** asks every time. **Bypass permissions** runs everything without asking: do not use it.
+Think twice before allowing a whole group, or always allowing `exec_shell_command` or `web_fetch`.
 
 ### General web search
 
@@ -106,7 +115,6 @@ of the box `web_search` uses developer APIs that need no account. For general se
 - Secret detection goes by name and shape. `-KeepSecrets` turns it off.
 - Shell commands stop after 10 seconds unless the model asks for up to 60 or uses a background task.
 - One web call is answered within 24 seconds and reads at most 3 MB.
-- `offline-check` does not apply to this mode.
 
 ## Performance
 
